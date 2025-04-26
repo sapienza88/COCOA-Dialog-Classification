@@ -1,0 +1,4 @@
+# ignore all files in directories named pre_processed_data, video_transcriptions or raw_data
+pre_processed_data/
+video_transcriptions/
+raw_data/
