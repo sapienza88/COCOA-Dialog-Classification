@@ -33,9 +33,9 @@ from langchain_text_splitters import CharacterTextSplitter
 
 # pre-process the data to have two columns emotion (categoritcal as joy or happy) and dialog containing one sentence in a row
 # Step 1: Load emotion vs dialog content from a file
-file_path = "./pre_processed_data/pre_processed_train_dialog_sample.csv"  # Replace with your file path
+#file_path = "./pre_processed_data/pre_processed_train_dialog_sample.csv"  # Replace with your file path
 # file_path = "./pre_processed_data/pre_processed_train_dialog.csv"  # Replace with your file path
-# file_path = "./pre_processed_data/pre_processed_train_dialog_balanced.csv"  # Replace with your file path
+file_path = "./pre_processed_data/pre_processed_train_dialog_balanced.csv"  # Replace with your file path
 dialog_data = pd.read_csv(file_path)  # Load the data file into the program
 text_data = dialog_data["dialog"].tolist()  # Get the list of all docs
 metadata = [{"id": idx, "emotion": row["emotion"]} for idx, row in dialog_data.iterrows()]  # Add details like sentiment
@@ -47,7 +47,7 @@ docs = text_splitter.create_documents(text_data, metadata)
 # dimensionality reduction
 # Create a t-SNE model and transform the data
 # perplexity should be lower than k
-tsne = TSNE(n_components=2, perplexity=10, random_state=42, init='random', learning_rate=200)
+tsne = TSNE(n_components=2, perplexity=4, random_state=42, init='random', learning_rate=200)#10
 
 # plotting useful values
 emotions_all = ["happiness", "sadness", "anger", "surprise", "none", "disgust", "fear"]
@@ -154,7 +154,7 @@ vector_store = FAISS(
 )
 faiss_retriever = vector_store.as_retriever(
     search_type="similarity_score_threshold",
-    search_kwargs={'score_threshold': 0.6, "k": 15}
+    search_kwargs={'score_threshold': 0.75, "k": 5}#0.6 15
 )
 
 print("Searchable database is ready!")
@@ -176,6 +176,7 @@ text_splitter_sentences = CharacterTextSplitter(
     length_function=len,
     is_separator_regex=False,
 )
+# init dict items for bar plot
 emotions_count = {}
 # semantic chunking per sentence (not per word)
 for nao_user_dialog_data_text in all_dialogs:
@@ -187,7 +188,6 @@ for nao_user_dialog_data_text in all_dialogs:
     query_docs = text_splitter.split_documents(nao_user_dialog_data_text_splitted_docs)
     semantically_grouped_text_content = [(_doc.page_content, _doc.metadata) for _doc in query_docs[:]]
     text_content_semantically_grouped = list(map(lambda x: x[0], semantically_grouped_text_content))
-    # semantically_grouped_text_content = [(_doc.page_content, _doc.metadata) for _doc in resulting_docs[:]]
     query_embeddings = embedding_model.embed_documents(text_content_semantically_grouped)
     #  query_embeddings with metadata so that for each id draw the embedding to cluster
     query_embeddings_with_metadata = list(
@@ -230,7 +230,7 @@ for nao_user_dialog_data_text in all_dialogs:
         for i in range(0, number_of_points_cluster):
             plt.scatter(x[i], y[i], marker=plot_markers[emotions_all.index(emotions[i])],
                         color=colors[emotions_all.index(emotions[i])], alpha=0.3)
-    # combine  query embeddings and reduce dim and plot
+    # combine query embeddings and reduce dim and plot
     query_dims = tsne.fit_transform(embeddings_query_all.reshape(-1, 1))
     x_query = [x for x, y in query_dims]
     y_query = [y for x, y in query_dims]
@@ -253,6 +253,9 @@ plt.legend(handles=custom, labels=emotions_all + ["query"], bbox_to_anchor=(1, 1
 plt.title("NAO-User Dialog Transcriptions Vs. Emotions")
 #plt.show()
 plt.savefig("figs/cluster_dialog_final.png")
+#reinit plot drawing
+plt.close()
+plt.figure().clear()
 # draw the bar plot
 plt.bar(list(emotions_count.keys()), list(np.multiply(np.divide(np.array(list(emotions_count.values())),np.full((1,len(emotions_count)),sum(emotions_count.values()))),100))[0])
 plt.title("NAO-User Dialog Overall Emotions (%)")
