@@ -27,9 +27,9 @@ from langchain_text_splitters import CharacterTextSplitter
 
 # pre-process the data to have two columns emotion (categorical as joy or happy) and dialog containing one sentence in a row
 # Step 1: Load emotion vs dialog content from a file
-file_path = "./pre_processed_data/pre_processed_train_dialog_sample.csv"  # Replace with your file path
+#file_path = "./pre_processed_data/pre_processed_train_dialog_sample.csv"  # Replace with your file path
 # file_path = "./pre_processed_data/pre_processed_train_dialog.csv"  # Replace with your file path
-# file_path = "./pre_processed_data/pre_processed_train_dialog_balanced.csv"  # Replace with your file path
+file_path = "./pre_processed_data/pre_processed_train_dialog_balanced.csv"  # Replace with your file path
 dialog_data = pd.read_csv(file_path)  # Load the data file into the program
 text_data = dialog_data["dialog"].tolist()  # Get the list of all docs
 metadata = [{"id": idx, "emotion": row["emotion"]} for idx, row in dialog_data.iterrows()]  # Add details like sentiment
@@ -41,7 +41,7 @@ docs = text_splitter.create_documents(text_data, metadata)
 # dimensionality reduction
 # Create a t-SNE model and transform the data
 # perplexity should be lower than k
-tsne = TSNE(n_components=2, perplexity=4, random_state=42, init='random', learning_rate=200)
+tsne = TSNE(n_components=2, perplexity=0.01, random_state=42, init='random', learning_rate=200,max_iter=1000)#4 best is perplexity=1 and score_threshold': 0.65, "k": 5 max_iter=250
 
 # plotting useful values
 emotions_all = ["happiness", "sadness", "anger", "surprise", "none", "disgust", "fear"]
@@ -148,7 +148,7 @@ vector_store = FAISS(
 )
 faiss_retriever = vector_store.as_retriever(
     search_type="similarity_score_threshold",
-    search_kwargs={'score_threshold': 0.72, "k": 5}  #0.75 0.6 15
+    search_kwargs={'score_threshold': 0.65, "k": 4}  #0.75 0.6 15
 )
 
 print("Searchable database is ready!")
@@ -219,7 +219,10 @@ for nao_user_dialog_data_text in all_dialogs:
         number_of_points_cluster = embeddings_doc_cluster.shape[0]
         # vis_dims corresponds to 5 similar points (2D) to one unit of dialog interaction
         # this loop will therefore plot 5 * 22 points similar docs to the interaction query
+        #from sklearn.preprocessing import StandardScaler
+        #X = StandardScaler().fit_transform(embeddings_doc_cluster.reshape(1, -1))
         vis_dims = tsne.fit_transform(embeddings_doc_cluster.reshape(-1, 1))  # embeddings_doc_cluster
+        #vis_dims = tsne.fit_transform(X.reshape(-1, 1))  # embeddings_doc_cluster
         # plot
         x = [x for x, y in vis_dims]
         y = [y for x, y in vis_dims]
@@ -227,9 +230,12 @@ for nao_user_dialog_data_text in all_dialogs:
         for i in range(0, number_of_points_cluster):
             plt.scatter(x[i], y[i], marker=plot_markers[emotions_all.index(emotions[i])],
                         color=colors[emotions_all.index(emotions[i])], alpha=0.3)
+            # TODO try to plot the query points here instead (without averaging the coordinates)
 
     # combine query embeddings and reduce dim and plot
+    #Y = StandardScaler().fit_transform(embeddings_query_all.reshape(1, -1))
     query_dims = tsne.fit_transform(embeddings_query_all.reshape(-1, 1))
+    #query_dims = tsne.fit_transform(Y.reshape(-1, 1))
     x_query = [x for x, y in query_dims]
     y_query = [y for x, y in query_dims]
     x_coord_query = np.mean(np.array(np.mean(np.array(x_query))))

@@ -2,7 +2,3 @@
 pre_processed_data/
 video_transcriptions/
 raw_data/
-
-__pycache__
-plot_dbscan_cluster.py
-test.py
