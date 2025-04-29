@@ -2,3 +2,6 @@
 pre_processed_data/
 video_transcriptions/
 raw_data/
+figs/
+plot_dbscan_cluster.py
+test.py

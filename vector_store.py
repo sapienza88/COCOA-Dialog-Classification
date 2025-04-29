@@ -13,29 +13,23 @@ import numpy as np
 from ast import literal_eval
 # vector store related import
 import faiss
-# Import necessary libraries
 import pandas as pd  # To work with data files
-# from transformers import pipeline  # To use AI models for understanding text
-# from langchain.vectorstores import FAISS  # To create a searchable database #could be chromaDB or other
 from langchain_community.vectorstores import FAISS  # To create a searchable database #could be chromaDB or other
-# from langchain.embeddings.huggingface import HuggingFaceEmbeddings  # To generate review summaries could be langchain Embedding or other
 from langchain_huggingface import HuggingFaceEmbeddings
 # from langchain_ollama import OllamaEmbeddings
 
 
 from langchain.schema import Document  # To structure docs with extra details
-# from langchain.docstore.in_memory import InMemoryDocstore  # To store docs temporarily
 from langchain_community.docstore.in_memory import InMemoryDocstore
-# from langchain.chains import RetrievalQA  # not used in this version
 # from langchain_huggingface import HuggingFacePipeline  # llm text generation instead of openAI's (which is not free)
 from langchain_experimental.text_splitter import SemanticChunker
 from langchain_text_splitters import CharacterTextSplitter
 
-# pre-process the data to have two columns emotion (categoritcal as joy or happy) and dialog containing one sentence in a row
+# pre-process the data to have two columns emotion (categorical as joy or happy) and dialog containing one sentence in a row
 # Step 1: Load emotion vs dialog content from a file
-#file_path = "./pre_processed_data/pre_processed_train_dialog_sample.csv"  # Replace with your file path
+file_path = "./pre_processed_data/pre_processed_train_dialog_sample.csv"  # Replace with your file path
 # file_path = "./pre_processed_data/pre_processed_train_dialog.csv"  # Replace with your file path
-file_path = "./pre_processed_data/pre_processed_train_dialog_balanced.csv"  # Replace with your file path
+# file_path = "./pre_processed_data/pre_processed_train_dialog_balanced.csv"  # Replace with your file path
 dialog_data = pd.read_csv(file_path)  # Load the data file into the program
 text_data = dialog_data["dialog"].tolist()  # Get the list of all docs
 metadata = [{"id": idx, "emotion": row["emotion"]} for idx, row in dialog_data.iterrows()]  # Add details like sentiment
@@ -47,7 +41,7 @@ docs = text_splitter.create_documents(text_data, metadata)
 # dimensionality reduction
 # Create a t-SNE model and transform the data
 # perplexity should be lower than k
-tsne = TSNE(n_components=2, perplexity=4, random_state=42, init='random', learning_rate=200)#10
+tsne = TSNE(n_components=2, perplexity=4, random_state=42, init='random', learning_rate=200)
 
 # plotting useful values
 emotions_all = ["happiness", "sadness", "anger", "surprise", "none", "disgust", "fear"]
@@ -154,7 +148,7 @@ vector_store = FAISS(
 )
 faiss_retriever = vector_store.as_retriever(
     search_type="similarity_score_threshold",
-    search_kwargs={'score_threshold': 0.75, "k": 5}#0.6 15
+    search_kwargs={'score_threshold': 0.72, "k": 5}  #0.75 0.6 15
 )
 
 print("Searchable database is ready!")
@@ -199,26 +193,29 @@ for nao_user_dialog_data_text in all_dialogs:
             text_unit_semantic)  # returns the docs similar to the passed text to assign to results var
         results.append(resulting_docs)
     #  get the highest number of one emotion and classify the query having such emotion
-    similiar_docs_embeddings_total = []
+    similar_docs_embeddings_total = []
 
     for list_res_doc in results:
-        similiar_docs_embeddings_parts = []
+        similar_docs_embeddings_parts = []
         for doc_res in list_res_doc:
             # print(f"* {doc_res[0].page_content} [{doc_res[0].metadata}] {doc_res[1]}")
-            similiar_docs_embeddings_parts.append(
+            similar_docs_embeddings_parts.append(
                 [doc for doc in embeddings_with_metadata if doc[1].get("id") == doc_res.metadata.get("id")][0])
             # update emotion count counter for the bars plot
-            emotions_count.update({doc_res.metadata.get("emotion"):1 if emotions_count.get(doc_res.metadata.get("emotion"))==None else emotions_count.get(doc_res.metadata.get("emotion"))+1 })
-        similiar_docs_embeddings_total.append(similiar_docs_embeddings_parts)
+            emotions_count.update({doc_res.metadata.get("emotion"): 1 if emotions_count.get(
+                doc_res.metadata.get("emotion")) is None else emotions_count.get(doc_res.metadata.get("emotion")) + 1})
+        similar_docs_embeddings_total.append(similar_docs_embeddings_parts)
 
     embeddings_query_all = np.zeros(np.array(query_embeddings[0]).shape[0])
-    for idx_part_query, similiar_doc_embeddings_total in enumerate(similiar_docs_embeddings_total):
-        if len(similiar_doc_embeddings_total) == 0:
+
+
+    for idx_part_query, similar_doc_embeddings_total in enumerate(similar_docs_embeddings_total):
+        if len(similar_doc_embeddings_total) == 0:
             continue
-        print("plotting similar docs... " + str(idx_part_query) + " out of " + str(len(similiar_docs_embeddings_total)))
+        print("plotting similar docs... " + str(idx_part_query) + " out of " + str(len(similar_docs_embeddings_total)))
         # combining query embeddings
         embeddings_query_all = np.add(np.array(query_embeddings[idx_part_query]), embeddings_query_all)
-        embeddings_doc_cluster = np.array(list(map(lambda x: literal_eval(str(x[0])), similiar_doc_embeddings_total)))
+        embeddings_doc_cluster = np.array(list(map(lambda x: literal_eval(str(x[0])), similar_doc_embeddings_total)))
         number_of_points_cluster = embeddings_doc_cluster.shape[0]
         # vis_dims corresponds to 5 similar points (2D) to one unit of dialog interaction
         # this loop will therefore plot 5 * 22 points similar docs to the interaction query
@@ -226,10 +223,11 @@ for nao_user_dialog_data_text in all_dialogs:
         # plot
         x = [x for x, y in vis_dims]
         y = [y for x, y in vis_dims]
-        emotions = [emotion[1]["emotion"] for emotion in similiar_doc_embeddings_total]
+        emotions = [emotion[1]["emotion"] for emotion in similar_doc_embeddings_total]
         for i in range(0, number_of_points_cluster):
             plt.scatter(x[i], y[i], marker=plot_markers[emotions_all.index(emotions[i])],
                         color=colors[emotions_all.index(emotions[i])], alpha=0.3)
+
     # combine query embeddings and reduce dim and plot
     query_dims = tsne.fit_transform(embeddings_query_all.reshape(-1, 1))
     x_query = [x for x, y in query_dims]
@@ -251,13 +249,19 @@ custom = [Line2D([], [], marker='*', color='red', linestyle='None'),
 plt.legend(handles=custom, labels=emotions_all + ["query"], bbox_to_anchor=(1, 1), loc='upper right')
 # plot the query point
 plt.title("NAO-User Dialog Transcriptions Vs. Emotions")
-#plt.show()
+# plt.show()
+plt.xlabel("tSNE_1")
+plt.ylabel("tSNE_2")
 plt.savefig("figs/cluster_dialog_final.png")
-#reinit plot drawing
+# reinit plot drawing
 plt.close()
 plt.figure().clear()
 # draw the bar plot
-plt.bar(list(emotions_count.keys()), list(np.multiply(np.divide(np.array(list(emotions_count.values())),np.full((1,len(emotions_count)),sum(emotions_count.values()))),100))[0])
+plt.bar(list(emotions_count.keys()), list(np.multiply(
+    np.divide(np.array(list(emotions_count.values())), np.full((1, len(emotions_count)), sum(emotions_count.values()))),
+    100))[0])
 plt.title("NAO-User Dialog Overall Emotions (%)")
 plt.legend()
+plt.xlabel("emotional labels")
+plt.ylabel("total %")
 plt.savefig("figs/bars_dialog_final.png")
