@@ -238,8 +238,10 @@ for nao_user_dialog_data_text in all_dialogs:
     #query_dims = tsne.fit_transform(Y.reshape(-1, 1))
     x_query = [x for x, y in query_dims]
     y_query = [y for x, y in query_dims]
-    x_coord_query = np.mean(np.array(np.mean(np.array(x_query))))
-    y_coord_query = np.mean(np.array(np.mean(np.array(y_query))))
+    x_coord_query = np.median(np.array(x_query))
+    #x_coord_query = np.percentile(np.array(x_query),50)
+    y_coord_query = np.median(np.array(y_query))
+    #y_coord_query = np.percentile(np.array(y_query),50)
     plt.scatter(x_coord_query, y_coord_query, marker='x', color="black", alpha=0.3)
 
 # add legend with class names
