@@ -23,68 +23,12 @@ from langchain_text_splitters import CharacterTextSplitter
 # file_path = "./pre_processed_data/pre_processed_train_dialog_sample.csv"  # Replace with your file path
 # file_path = "./pre_processed_data/pre_processed_train_dialog.csv"  # Replace with your file path
 file_path = "./pre_processed_data/pre_processed_train_dialog_balanced.csv"  # Replace with your file path
-dialog_data = pd.read_csv(file_path)  # Load the data file into the program
-text_data = dialog_data["dialog"].tolist()  # Get the list of all docs
-metadata = [{"id": idx, "emotion": row["emotion"]} for idx, row in dialog_data.iterrows()]  # Add details like sentiment
 
-# semantic sentences chunked embeddings
-text_splitter = SemanticChunker(HuggingFaceEmbeddings())
-# create_documents
-docs = text_splitter.create_documents(text_data, metadata)
 # dimensionality reduction
 # Create a t-SNE model and transform the data
 # perplexity should be lower than k
 tsne = TSNE(n_components=2, perplexity=0.01, random_state=42, init='random', learning_rate=200,
             max_iter=1000)
-
-# plotting useful values
-emotions_all = ["happiness", "sadness", "anger", "surprise", "none", "disgust", "fear"]
-colors = ["red", "darkorange", "gold", "turquoise", "darkgreen", "purple", "silver"]
-plot_markers = ["*", "p", "2", "v", "+", "d", "s"]
-# regroup documents with the same ids
-new_not_duplicate_docs = []
-element_ids = Counter([doc.metadata.get("id") for doc in docs])
-duplicates_doc_ids = [item for item, count in element_ids.items() if count > 1]
-for doc_id in duplicates_doc_ids:
-    # create a document with text content as the concat of the text of these ids
-    old_docs = [doc for doc in docs if doc.metadata.get("id") == doc_id]
-    new_doc = Document(
-        page_content=' '.join([doc.page_content for doc in old_docs]),
-        metadata=old_docs[0].metadata  # get first old docs metadata as ref
-    )
-    new_not_duplicate_docs.append(new_doc)
-# remove the duplicate ids docs
-docs = [doc for doc in docs if doc.metadata.get("id") not in duplicates_doc_ids]
-docs = docs + new_not_duplicate_docs
-
-# semantically split the sentences (required)
-docs = text_splitter.split_documents(docs)
-# remove docs where page_content is of few chars
-docs = [doc for doc in docs if len(doc.page_content) > 30]
-
-
-# assign whenever two documents have same ids
-# reassign another ids to documents
-def reassign_doc_ids(doc):
-    doc.metadata.update(id=str(uuid4()))
-    return doc
-
-
-from uuid import uuid4
-
-element_ids = Counter([doc.metadata.get("id") for doc in docs])
-duplicates_doc_ids = [item for item, count in element_ids.items() if count > 1]
-for doc_id in duplicates_doc_ids:
-    duplicate_ids_docs = list(
-        map(lambda x: reassign_doc_ids(x), [doc for doc in docs if doc.metadata.get("id") == doc_id]))
-
-# update the docs list
-# remove the duplicate ids docs
-docs = [doc for doc in docs if doc.metadata.get("id") not in duplicates_doc_ids]
-docs = docs + duplicate_ids_docs
-
-semantically_grouped_text_content = [(_doc.page_content, _doc.metadata) for _doc in docs[:]]
-
 embedding_model = HuggingFaceEmbeddings(
     # model_kwargs=model_kwargs,
     # BAAI/bge-base-en
@@ -94,54 +38,122 @@ embedding_model = HuggingFaceEmbeddings(
     # model_name="intfloat/e5-large-v2")  # Load a pre-trained AI model suitable for similarity search
     # model_name="Alibaba-NLP/gte-large-en-v1.5")  # Load a pre-trained AI model suitable for similarity search
     model_name="BAAI/bge-base-en")  # Load a pre-trained AI model suitable for similarity search
+# plotting useful values
+emotions_all = ["happiness", "sadness", "anger", "surprise", "none", "disgust", "fear"]
+colors = ["red", "darkorange", "gold", "turquoise", "darkgreen", "purple", "silver"]
+plot_markers = ["*", "p", "2", "v", "+", "d", "s"]
+# semantic sentences chunked embeddings
+text_splitter = SemanticChunker(HuggingFaceEmbeddings())
+# regroup documents with the same ids
+faiss_index_path = "faiss_index"  # Replace with your saved filename
 
-# get the text (first element of thuple in semantically_grouped_text_content) and send it as the param below
-embeddings = embedding_model.embed_documents(
-    # Generate AI summaries (embeddings) for each review
-    list(map(lambda x: x[0], semantically_grouped_text_content))
-)
-# zip (to create a tuple) of embeddings and their label
-embeddings_with_metadata = list(zip(embeddings, list(map(lambda x: x[1], semantically_grouped_text_content))))
+if not os.path.exists(faiss_index_path):
+    dialog_data = pd.read_csv(file_path)  # Load the data file into the program
+    text_data = dialog_data["dialog"].tolist()  # Get the list of all docs
+    metadata = [{"id": idx, "emotion": row["emotion"]} for idx, row in
+                dialog_data.iterrows()]  # Add details like sentiment
 
-import faiss  # A tool to search for similar items
-import numpy as np  # To handle numerical data and arrays
+    # create_documents
+    docs = text_splitter.create_documents(text_data, metadata)
+    new_not_duplicate_docs = []
+    element_ids = Counter([doc.metadata.get("id") for doc in docs])
+    duplicates_doc_ids = [item for item, count in element_ids.items() if count > 1]
+    for doc_id in duplicates_doc_ids:
+        # create a document with text content as the concat of the text of these ids
+        old_docs = [doc for doc in docs if doc.metadata.get("id") == doc_id]
+        new_doc = Document(
+            page_content=' '.join([doc.page_content for doc in old_docs]),
+            metadata=old_docs[0].metadata  # get first old docs metadata as ref
+        )
+        new_not_duplicate_docs.append(new_doc)
+    # remove the duplicate ids docs
+    docs = [doc for doc in docs if doc.metadata.get("id") not in duplicates_doc_ids]
+    docs = docs + new_not_duplicate_docs
 
-# Convert the embeddings list to a NumPy array
-embeddings_array = np.array(embeddings)  # Convert embeddings to a NumPy array
-
-# reshape into 2D for the similarity search function
-# Get the size (number of dimensions) of each AI summary
-dimension = embeddings_array.shape[1]
-
-# Create a FAISS index to store these summaries, using Euclidean distance
-search_index = faiss.IndexFlatL2(dimension)
-# search_index = faiss.IndexFlatIP(dimension)
+    # semantically split the sentences (required)
+    docs = text_splitter.split_documents(docs)
+    # remove docs where page_content is of few chars
+    docs = [doc for doc in docs if len(doc.page_content) > 30]
 
 
-search_index.add(embeddings_array)
+    # assign whenever two documents have same ids
+    # reassign another ids to documents
+    def reassign_doc_ids(doc):
+        doc.metadata.update(id=str(uuid4()))
+        return doc
 
-# embeddings should align with docstore (documents should be the embeddings and their metadata label) and index_to_docstore_id (docs should be documents)
-documents = [
-    Document(page_content=doc.page_content, metadata=doc.metadata) for _, doc in enumerate(docs)
-]  # Create documents combining docs and their details
-docstore = InMemoryDocstore({str(i): doc for i, doc in enumerate(documents)})  # Store documents temporarily
-index_to_docstore_id = {i: str(i) for i in
-                        range(len(documents))}  # docs should be documents # Keep track of each review's ID
 
-vector_store = FAISS(
-    embedding_function=embedding_model,
-    index=search_index,
-    docstore=docstore,
-    index_to_docstore_id=index_to_docstore_id,
-)
+    from uuid import uuid4
+
+    element_ids = Counter([doc.metadata.get("id") for doc in docs])
+    duplicates_doc_ids = [item for item, count in element_ids.items() if count > 1]
+    for doc_id in duplicates_doc_ids:
+        duplicate_ids_docs = list(
+            map(lambda x: reassign_doc_ids(x), [doc for doc in docs if doc.metadata.get("id") == doc_id]))
+
+    # update the docs list
+    # remove the duplicate ids docs
+    docs = [doc for doc in docs if doc.metadata.get("id") not in duplicates_doc_ids]
+    docs = docs + duplicate_ids_docs
+
+    semantically_grouped_text_content = [(_doc.page_content, _doc.metadata) for _doc in docs[:]]
+
+    # get the text (first element of thuple in semantically_grouped_text_content) and send it as the param below
+    embeddings = embedding_model.embed_documents(
+        # Generate AI summaries (embeddings) for each review
+        list(map(lambda x: x[0], semantically_grouped_text_content))
+    )
+    # zip (to create a tuple) of embeddings and their label
+    embeddings_with_metadata = list(zip(embeddings, list(map(lambda x: x[1], semantically_grouped_text_content))))
+
+    # Convert the embeddings list to a NumPy array
+    embeddings_array = np.array(embeddings)  # Convert embeddings to a NumPy array
+
+    # reshape into 2D for the similarity search function
+    # Get the size (number of dimensions) of each AI summary
+    dimension = embeddings_array.shape[1]
+
+    # Create a FAISS index to store these summaries, using Euclidean distance
+    search_index = faiss.IndexFlatL2(dimension)
+    # search_index = faiss.IndexFlatIP(dimension)
+
+    search_index.add(embeddings_array)
+
+    # embeddings should align with docstore (documents should be the embeddings and their metadata label) and index_to_docstore_id (docs should be documents)
+    documents = [
+        Document(page_content=doc.page_content, metadata=doc.metadata) for _, doc in enumerate(docs)
+    ]  # Create documents combining docs and their details
+    docstore = InMemoryDocstore({str(i): doc for i, doc in enumerate(documents)})  # Store documents temporarily
+    index_to_docstore_id = {i: str(i) for i in
+                            range(len(documents))}  # docs should be documents # Keep track of each review's ID
+
+    vector_store = FAISS(
+        embedding_function=embedding_model,
+        index=search_index,
+        docstore=docstore,
+        index_to_docstore_id=index_to_docstore_id,
+    )
+    # Save the FAISS index locally
+    vector_store.save_local("faiss_index")
+
+# Load the FAISS index later
+vector_store = FAISS.load_local("faiss_index", embedding_model, allow_dangerous_deserialization=True)
+
 faiss_retriever = vector_store.as_retriever(
     search_type="similarity_score_threshold",
     search_kwargs={'score_threshold': 0.65, "k": 4}
 )
+
 print("Searchable database is ready!")
 all_dialogs = []
+dialog_cluster_3_idx = ['X06', 'X10', 'X12', 'X14']
+dialog_cluster_2_idx = ['X03', 'X04', 'X13', 'X15', 'X21', 'X23']
+dialog_cluster_1_idx = ['X01', 'X05', 'X07', 'X08', 'X16', 'X19', 'X20']
 for folder in os.listdir("./video_transcriptions/text/"):
+    # selectively choose the folders by filtering (continue) by folder name (if folder in ['X02','X06','X17'])
     nao_user_dialog_data_text = ''
+    if folder not in dialog_cluster_3_idx:
+        continue
     for dialog_file in os.listdir("./video_transcriptions/text/" + folder):
         dialog = pd.read_fwf("./video_transcriptions/text/" + folder + "/" + dialog_file, header=None)
         nao_user_dialog_data_text += ' '.join(list(map(str, dialog.iloc[0,].tolist())))
@@ -157,6 +169,8 @@ text_splitter_sentences = CharacterTextSplitter(
 # init dict items for bar plot
 emotions_count = {}
 # semantic chunking per sentence (not per word)
+
+all_dialogs_cluster_2 = []
 for nao_user_dialog_data_text in all_dialogs:
     print("next dialog processing...")
     sentence_chunked_text = text_splitter_sentences.split_text(nao_user_dialog_data_text)
@@ -248,3 +262,12 @@ plt.legend()
 plt.xlabel("Emotional Labels")
 plt.ylabel("Total %")
 plt.savefig("figs/bars_dialog_final.png")
+
+# use as custom LLM instead of chatGPT
+# from langchain.llms import Ollama
+# from langchain.chains import RetrievalQA
+# llm = Ollama(model="llama2")
+# qa_huggingface = RetrievalQA.from_llm(llm=llm, retriever=faiss_retriever)
+# query = "What are apples?"
+# result = qa_huggingface({"query": query})
+# print(result["result"])
