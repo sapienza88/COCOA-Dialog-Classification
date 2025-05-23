@@ -19,8 +19,8 @@ from langchain.schema import Document  # To structure docs with extra details
 from langchain_community.docstore.in_memory import InMemoryDocstore
 from langchain_experimental.text_splitter import SemanticChunker
 from langchain_text_splitters import CharacterTextSplitter
-
-# file_path = "./pre_processed_data/pre_processed_train_dialog_sample.csv"  # Replace with your file path
+from test_summarization import summarize_dialog
+#file_path = "./pre_processed_data/pre_processed_train_dialog_sample.csv"  # Replace with your file path
 # file_path = "./pre_processed_data/pre_processed_train_dialog.csv"  # Replace with your file path
 file_path = "./pre_processed_data/pre_processed_train_dialog_balanced.csv"  # Replace with your file path
 
@@ -46,8 +46,9 @@ plot_markers = ["*", "p", "2", "v", "+", "d", "s"]
 text_splitter = SemanticChunker(HuggingFaceEmbeddings())
 # regroup documents with the same ids
 faiss_index_path = "faiss_index"  # Replace with your saved filename
-
-if not os.path.exists(faiss_index_path):
+embeddings_with_metadata = []
+force_reindexing = True # must be used always for the similarity search clustering (must be set to False for the LLM use case if faiss index is created with the right dataset)
+if not os.path.exists(faiss_index_path) or force_reindexing:
     dialog_data = pd.read_csv(file_path)  # Load the data file into the program
     text_data = dialog_data["dialog"].tolist()  # Get the list of all docs
     metadata = [{"id": idx, "emotion": row["emotion"]} for idx, row in
@@ -105,7 +106,6 @@ if not os.path.exists(faiss_index_path):
     )
     # zip (to create a tuple) of embeddings and their label
     embeddings_with_metadata = list(zip(embeddings, list(map(lambda x: x[1], semantically_grouped_text_content))))
-
     # Convert the embeddings list to a NumPy array
     embeddings_array = np.array(embeddings)  # Convert embeddings to a NumPy array
 
@@ -146,14 +146,16 @@ faiss_retriever = vector_store.as_retriever(
 
 print("Searchable database is ready!")
 all_dialogs = []
-dialog_cluster_3_idx = ['X06', 'X10', 'X12', 'X14']
-dialog_cluster_2_idx = ['X03', 'X04', 'X13', 'X15', 'X21', 'X23']
-dialog_cluster_1_idx = ['X01', 'X05', 'X07', 'X08', 'X16', 'X19', 'X20']
+# dialog_cluster_3_idx = ['X06', 'X10', 'X12', 'X14']
+# dialog_cluster_2_idx = ['X03', 'X04', 'X13', 'X15', 'X21', 'X23']
+# dialog_cluster_1_idx = ['X01', 'X05', 'X07', 'X08', 'X16', 'X19', 'X20']
 for folder in os.listdir("./video_transcriptions/text/"):
     # selectively choose the folders by filtering (continue) by folder name (if folder in ['X02','X06','X17'])
+    # if folder not in ['X02','X06']:
+    #     continue
     nao_user_dialog_data_text = ''
-    if folder not in dialog_cluster_3_idx:
-        continue
+    # if folder not in dialog_cluster_3_idx:
+    #     continue
     for dialog_file in os.listdir("./video_transcriptions/text/" + folder):
         dialog = pd.read_fwf("./video_transcriptions/text/" + folder + "/" + dialog_file, header=None)
         nao_user_dialog_data_text += ' '.join(list(map(str, dialog.iloc[0,].tolist())))
@@ -171,7 +173,11 @@ emotions_count = {}
 # semantic chunking per sentence (not per word)
 
 all_dialogs_cluster_2 = []
-for nao_user_dialog_data_text in all_dialogs:
+summarized_dialogs = [summarize_dialog(dialog) for dialog in all_dialogs]
+# plot the queries as one point
+x_coord_query_all = []
+y_coord_query_all = []
+for nao_user_dialog_data_text in summarized_dialogs:
     print("next dialog processing...")
     sentence_chunked_text = text_splitter_sentences.split_text(nao_user_dialog_data_text)
     nao_user_dialog_data_text_splitted_docs = text_splitter_sentences.create_documents(sentence_chunked_text)
@@ -182,8 +188,8 @@ for nao_user_dialog_data_text in all_dialogs:
     text_content_semantically_grouped = list(map(lambda x: x[0], semantically_grouped_text_content))
     query_embeddings = embedding_model.embed_documents(text_content_semantically_grouped)
     #  query_embeddings with metadata so that for each id draw the embedding to cluster
-    query_embeddings_with_metadata = list(
-        zip(query_embeddings, list(map(lambda x: x[1], semantically_grouped_text_content))))
+    # query_embeddings_with_metadata = list(
+    #     zip(query_embeddings, list(map(lambda x: x[1], semantically_grouped_text_content))))
 
     results = []
     for text_unit_semantic in text_content_semantically_grouped:
@@ -229,11 +235,13 @@ for nao_user_dialog_data_text in all_dialogs:
     x_query = [x for x, y in query_dims]
     y_query = [y for x, y in query_dims]
     x_coord_query = np.median(np.array(x_query))
+    x_coord_query_all.append(x_coord_query)
     # x_coord_query = np.percentile(np.array(x_query),50)
     y_coord_query = np.median(np.array(y_query))
+    y_coord_query_all.append(y_coord_query)
     # y_coord_query = np.percentile(np.array(y_query),50)
-    plt.scatter(x_coord_query, y_coord_query, marker='x', color="black", alpha=0.8)
-
+    #plt.scatter(x_coord_query, y_coord_query, marker='x', color="black", alpha=0.8)
+plt.scatter(np.median(np.array(x_coord_query_all)), np.median(np.array(y_coord_query_all)), marker='x', color="black", alpha=0.8)
 # add legend with class names
 custom = [Line2D([], [], marker='*', color='red', linestyle='None'),
           Line2D([], [], marker='p', color='darkorange', linestyle='None'),
