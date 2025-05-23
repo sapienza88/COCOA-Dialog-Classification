@@ -19,7 +19,7 @@ from langchain.schema import Document  # To structure docs with extra details
 from langchain_community.docstore.in_memory import InMemoryDocstore
 from langchain_experimental.text_splitter import SemanticChunker
 from langchain_text_splitters import CharacterTextSplitter
-from test_summarization import summarize_dialog
+from summarization import summarize_dialog
 #file_path = "./pre_processed_data/pre_processed_train_dialog_sample.csv"  # Replace with your file path
 # file_path = "./pre_processed_data/pre_processed_train_dialog.csv"  # Replace with your file path
 file_path = "./pre_processed_data/pre_processed_train_dialog_balanced.csv"  # Replace with your file path
