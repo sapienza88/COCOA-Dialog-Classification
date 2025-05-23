@@ -1,5 +1,5 @@
 ### Documents Clustering via Similarity Search: Process
-![Process](figs/analysis_process.png)
+![Process](figs/clustering_via_similarity_search.png)
 ### Emotions(%) Plot
 ![Bars Plot](figs/bars_dialog_final.png)
 ### Clusters Plot
