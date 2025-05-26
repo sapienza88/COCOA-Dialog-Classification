@@ -241,7 +241,7 @@ for nao_user_dialog_data_text in summarized_dialogs:
     y_coord_query_all.append(y_coord_query)
     # y_coord_query = np.percentile(np.array(y_query),50)
     #plt.scatter(x_coord_query, y_coord_query, marker='x', color="black", alpha=0.8)
-plt.scatter(np.median(np.array(x_coord_query_all)), np.median(np.array(y_coord_query_all)), marker='x', color="black", alpha=0.8)
+plt.scatter(np.median(np.array(x_coord_query_all)), np.median(np.array(y_coord_query_all)),s=50, marker='x', color="black", alpha=0.8)
 # add legend with class names
 custom = [Line2D([], [], marker='*', color='red', linestyle='None'),
           Line2D([], [], marker='p', color='darkorange', linestyle='None'),
