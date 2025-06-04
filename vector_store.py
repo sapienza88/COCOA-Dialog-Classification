@@ -144,7 +144,7 @@ faiss_retriever = vector_store.as_retriever(
     search_kwargs={'score_threshold': 0.65, "k": 4}
 )
 
-print("Searchable database is ready!")
+print("Searchable database on emotions is ready!")
 all_dialogs = []
 # dialog_cluster_3_idx = ['X06', 'X10', 'X12', 'X14']
 # dialog_cluster_2_idx = ['X03', 'X04', 'X13', 'X15', 'X21', 'X23']
