@@ -11,12 +11,12 @@ pipeline = Pipeline.from_pretrained(
     use_auth_token=HUGGINFACE_TOKEN)
 dir_path = "C:\\Users\\SelimSoufargi\\Desktop\\wav_files_selected\\"
 turn_taking = {}
-identify_user_content = True
+identify_user_content = False
 transcribe_wav_files = True
 # needed to identify which is the user in a given wav file
 correspondence_wav_user = {
     "wav_file_ids":
-        ["X021.wav", "X022.wav", "X030.wav", "X031.wav", "X032.wav", "X033.wav", "X040.wav", "X041.wav", "X042.wav",
+        ["X010.wav","X011.wav","X012.wav","X013.wav","X014.wav","X015.wav","X021.wav", "X022.wav", "X030.wav", "X031.wav", "X032.wav", "X033.wav", "X040.wav", "X041.wav", "X042.wav",
          "X050.wav", "X052.wav", "X053.wav", "X060.wav", "X061.wav"
             , "X062.wav", "X070.wav", "X072.wav", "X080.wav", "X081.wav", "X082.wav"
             , "X083.wav", "X084.wav", "X100.wav", "X101.wav", "X110.wav", "X111.wav", "X112.wav", "X113.wav",
@@ -25,7 +25,7 @@ correspondence_wav_user = {
          "X181.wav", "X191.wav", "X192.wav", "X200.wav", "X202.wav", "X210.wav", "X211.wav", "X212.wav", "X220.wav",
          "X221.wav", "X222.wav", "X223.wav", "X224.wav", "X230.wav", "X231.wav"],
     "user_as_speaker_id":
-        ["SPEAKER_00", "SPEAKER_03", "SPEAKER_01", "SPEAKER_00", "SPEAKER_00", "SPEAKER_01", "SPEAKER_01", "SPEAKER_01",
+        ["SPEAKER_00","SPEAKER_01","SPEAKER_01","SPEAKER_00","SPEAKER_00",'SPEAKER_00',"SPEAKER_00", "SPEAKER_03", "SPEAKER_01", "SPEAKER_00", "SPEAKER_00", "SPEAKER_01", "SPEAKER_01", "SPEAKER_01",
          "SPEAKER_01", "SPEAKER_00", "SPEAKER_00", "SPEAKER_00", "SPEAKER_00", "SPEAKER_00"
             , "SPEAKER_00", "SPEAKER_01", "SPEAKER_02", "SPEAKER_01", "SPEAKER_00", "SPEAKER_02"
             , "SPEAKER_01", "SPEAKER_00", "SPEAKER_00", "SPEAKER_01", "SPEAKER_01", "SPEAKER_01", "SPEAKER_00",
@@ -65,18 +65,12 @@ if identify_user_content:
                     turns[speaker].append([turn.start, turn.end])
                 else:
                     turns[speaker] = [[turn.start, turn.end]]
-
-            # count the turns for every speaker
-            # for key in turns.keys():
-            #     turn_taking.update({key: len(turns[key])})
-            # print(turn_taking)
-            # print(wav_file)
             # segment the user speech files (step needed to get the text content of the user (not the robot) through the transcription step)
             audio = AudioSegment.from_wav(dir_path + wav_file)
             target_speaker_user_id = correspondence_wav_user.get("user_as_speaker_id")[
                 correspondence_wav_user.get("wav_file_ids").index(wav_file)]
             for range_start_end in turns[target_speaker_user_id]:
-                speaker_segment = audio[range_start_end[0]* 1000:range_start_end[1]* 1000]
+                speaker_segment = audio[range_start_end[0]* 1000-2500:range_start_end[1]* 1000+3500]#added delays
                 speaker_segment.export(
                     dir_path + "\\segmented_files\\" + wav_file.split(".")[0] + "temp_" + str(
                         target_speaker_user_id) + "_" + str(

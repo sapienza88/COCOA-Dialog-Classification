@@ -20,7 +20,7 @@ from langchain_community.docstore.in_memory import InMemoryDocstore
 from langchain_experimental.text_splitter import SemanticChunker
 from langchain_text_splitters import CharacterTextSplitter
 
-file_path =  "./pre_processed_data/dialog_sum_train.csv"
+file_path = "./pre_processed_data/dialog_sum_train.csv"
 
 # dimensionality reduction
 # Create a t-SNE model and transform the data
@@ -35,9 +35,9 @@ text_splitter = SemanticChunker(HuggingFaceEmbeddings())
 # regroup documents with the same ids
 faiss_index_path = "faiss_topic_index"  # Replace with your saved filename
 embeddings_with_metadata = []
-force_reindexing = True # must be used always for the similarity search clustering (must be set to False for the LLM use case if faiss index is created with the right dataset)
+force_reindexing = False  # must be used always for the similarity search clustering (must be set to False for the LLM use case if faiss index is created with the right dataset)
 if not os.path.exists(faiss_index_path) or force_reindexing:
-    #dialog_data = pd.read_csv(file_path)  # Load the data file into the program
+    # dialog_data = pd.read_csv(file_path)  # Load the data file into the program
     dialog_data = pd.read_json(path_or_buf=file_path, lines=True)[["dialogue", "topic"]]
     text_data = dialog_data["dialogue"].tolist()  # Get the list of all docs
     metadata = [{"id": idx, "topic": row["topic"]} for idx, row in
@@ -130,7 +130,90 @@ vector_store = FAISS.load_local("faiss_topic_index", embedding_model, allow_dang
 
 faiss_retriever = vector_store.as_retriever(
     search_type="similarity_score_threshold",
-    search_kwargs={'score_threshold': 0.65, "k": 4}
+    search_kwargs={'score_threshold': 0.75, "k": 10}
 )
 
 print("Searchable database on topics is ready!")
+# for every dialog text file retrieve the similar text from the index, count the distinct topics associated with these docs and plot per dialog (each x-axis label is id of dialg 1-20)
+# we will plot the most distinct and similarity search close topics to the dialog text of the user text (we count those as the count of the topics of the user)
+# the count (on y-axis) is the similar topics (from the index) to the dialog text (from the user)
+based_dir_path = "C:\\Users\\SelimSoufargi\\Desktop\\wav_files_selected\\"
+# group text files by dialog (should obtain around 22 dialogs?)
+text_grouped_by_dialog = []
+dir_path = "transcriptions_segmented_files"
+source_dir_path = based_dir_path + dir_path
+import os
+import shutil
+
+all_files = [text_file for text_file in os.listdir(source_dir_path)]
+# for text_file in all_files:
+#     prefix = text_file.split("_")[0]
+#     target_folder_name = source_dir_path +"\\"+ prefix
+#     if not os.path.exists(target_folder_name):
+#         os.makedirs(target_folder_name)
+#         shutil.copyfile(source_dir_path +"\\"+ text_file, target_folder_name +"\\"+ text_file)
+#     for other_text_file in all_files:
+#         if other_text_file.split("_")[0] == prefix and other_text_file!=text_file:
+#             shutil.copyfile(source_dir_path +"\\"+ other_text_file, target_folder_name +"\\"+ other_text_file)
+
+
+all_dialog_texts = []
+for dialog_folder in os.listdir(source_dir_path):
+    abs_path_dialog_folder = os.path.abspath(source_dir_path + "\\" + dialog_folder)
+    if os.path.isdir(abs_path_dialog_folder):
+        text_dialog_content = ""
+        for dialog_file in os.listdir(abs_path_dialog_folder):
+            abs_path_dialog_file = os.path.abspath(source_dir_path + "\\" + dialog_folder) + "\\"
+            file_object = open(abs_path_dialog_file + dialog_file, 'r')
+            content = file_object.read()
+            text_dialog_content += str(content)
+            file_object.close()
+        all_dialog_texts.append(text_dialog_content)
+
+results = []
+for joined_dialog_text in all_dialog_texts:
+    resulting_docs = faiss_retriever.invoke(
+        joined_dialog_text)  # returns the docs similar to the passed text to assign to results var
+    results.append(resulting_docs)
+
+distinct_topics_all_dialogs = []
+for dialog_similar_docs in results:
+    topics_per_dialog = set()
+    for dialog_similar_doc in dialog_similar_docs:
+        topics_per_dialog.add(dialog_similar_doc.metadata["topic"])
+    distinct_topics_all_dialogs.append(topics_per_dialog)
+
+print(distinct_topics_all_dialogs)
+
+# lollipop chart (highlighting the count)
+
+
+import matplotlib.pyplot as plt
+import numpy as np
+
+numbers = [len(distinct_topics) for distinct_topics in distinct_topics_all_dialogs]
+labels = [f'{i + 1}' for i in range(22)]
+
+y_coordinates = list(range(len(labels)))
+
+plt.figure(figsize=(10, 8))
+
+plt.hlines(y=y_coordinates, xmin=0, xmax=numbers, colors='blue', linestyles='-', alpha=0.7, lw=1)
+
+plt.plot(numbers, y_coordinates, "o", color='blue', markersize=8)
+
+plt.yticks(y_coordinates, labels)
+
+plt.xlabel("Count")
+plt.ylabel("Dialogues")
+plt.title("Count of Human Initiated Distinct Topics")
+
+
+plt.xlim(0, max(numbers) * 1.1)
+
+
+plt.ylim(-0.5, len(labels) - 0.5)
+
+plt.grid(axis='x', linestyle='--', alpha=0.7)
+
+plt.show()

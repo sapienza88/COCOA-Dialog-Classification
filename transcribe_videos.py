@@ -44,7 +44,6 @@ def write_transcription(text_filepath,sentence_tokens):
     f.close()
     return
 
-
 # Initialize recognizer class (for recognizing the speech)
 r = sr.Recognizer()
 for filename in filenames:
@@ -84,7 +83,6 @@ for file_name in chunked_filenames:
     if os.path.isdir(abs_full_path):
         # write transcribed content for every video in /video_transcriptions/nao_user_dialog_1.txt
         audio_filepath = os.path.abspath(AUDIO_CHUNKED_PATH) + "\\" + file_name + "\\"
-
         for inner_file_name in os.listdir(abs_full_path):
             transcribed_dialog = transcribe(audio_filepath + inner_file_name)
             dir_path = os.path.abspath(TEXT_TRANSCRIPTIONS_PATH)+"\\"+ file_name +"\\"
