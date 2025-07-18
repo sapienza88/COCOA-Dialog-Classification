@@ -177,7 +177,9 @@ summarized_dialogs = [summarize_dialog(dialog) for dialog in all_dialogs]
 # plot the queries as one point
 x_coord_query_all = []
 y_coord_query_all = []
+dialogs_emotions_count = []
 for nao_user_dialog_data_text in summarized_dialogs:
+    emotions_count = {}
     print("next dialog processing...")
     sentence_chunked_text = text_splitter_sentences.split_text(nao_user_dialog_data_text)
     nao_user_dialog_data_text_splitted_docs = text_splitter_sentences.create_documents(sentence_chunked_text)
@@ -208,68 +210,107 @@ for nao_user_dialog_data_text in summarized_dialogs:
             emotions_count.update({doc_res.metadata.get("emotion"): 1 if emotions_count.get(
                 doc_res.metadata.get("emotion")) is None else emotions_count.get(doc_res.metadata.get("emotion")) + 1})
         similar_docs_embeddings_total.append(similar_docs_embeddings_parts)
-
+    dialogs_emotions_count.append(emotions_count)
     embeddings_query_all = np.zeros(np.array(query_embeddings[0]).shape[0])
 
-    for idx_part_query, similar_doc_embeddings_total in enumerate(similar_docs_embeddings_total):
-        if len(similar_doc_embeddings_total) == 0:
-            continue
-        print("plotting similar docs... " + str(idx_part_query) + " out of " + str(len(similar_docs_embeddings_total)))
-        # combining query embeddings
-        embeddings_query_all = np.add(np.array(query_embeddings[idx_part_query]), embeddings_query_all)
-        embeddings_doc_cluster = np.array(list(map(lambda x: literal_eval(str(x[0])), similar_doc_embeddings_total)))
-        number_of_points_cluster = embeddings_doc_cluster.shape[0]
-
-        vis_dims = tsne.fit_transform(embeddings_doc_cluster.reshape(-1, 1))
-        # plot
-        x = [x for x, y in vis_dims]
-        y = [y for x, y in vis_dims]
-        emotions = [emotion[1]["emotion"] for emotion in similar_doc_embeddings_total]
-        for i in range(0, number_of_points_cluster):
-            plt.scatter(x[i], y[i], marker=plot_markers[emotions_all.index(emotions[i])],
-                        color=colors[emotions_all.index(emotions[i])],
-                        alpha=0.3 if emotions[i] == 'happiness' else 0.6)
-
-    query_dims = tsne.fit_transform(embeddings_query_all.reshape(-1, 1))
-    # query_dims = tsne.fit_transform(Y.reshape(-1, 1))
-    x_query = [x for x, y in query_dims]
-    y_query = [y for x, y in query_dims]
-    x_coord_query = np.median(np.array(x_query))
-    x_coord_query_all.append(x_coord_query)
-    # x_coord_query = np.percentile(np.array(x_query),50)
-    y_coord_query = np.median(np.array(y_query))
-    y_coord_query_all.append(y_coord_query)
-    # y_coord_query = np.percentile(np.array(y_query),50)
-    #plt.scatter(x_coord_query, y_coord_query, marker='x', color="black", alpha=0.8)
-plt.scatter(np.median(np.array(x_coord_query_all)), np.median(np.array(y_coord_query_all)),s=50, marker='x', color="black", alpha=0.8)
-# add legend with class names
-custom = [Line2D([], [], marker='*', color='red', linestyle='None'),
-          Line2D([], [], marker='p', color='darkorange', linestyle='None'),
-          Line2D([], [], marker='2', color='gold', linestyle='None'),
-          Line2D([], [], marker='v', color='turquoise', linestyle='None'),
-          Line2D([], [], marker='+', color='darkgreen', linestyle='None'),
-          Line2D([], [], marker='d', color='purple', linestyle='None'),
-          Line2D([], [], marker='s', color='silver', linestyle='None'),
-          Line2D([], [], marker='x', color='black', linestyle='None')]
-
-plt.legend(handles=custom, labels=emotions_all + ["query"], bbox_to_anchor=(0.0005, 1), loc='upper left')
-# plot the query point
-plt.title("NAO-User Dialog Transcriptions Vs. Emotions")
-plt.xlabel("tSNE_1")
-plt.ylabel("tSNE_2")
-plt.savefig("figs/cluster_dialog_final.png")
-# re-init plot drawing
-plt.close()
-plt.figure().clear()
+#     for idx_part_query, similar_doc_embeddings_total in enumerate(similar_docs_embeddings_total):
+#         if len(similar_doc_embeddings_total) == 0:
+#             continue
+#         print("plotting similar docs... " + str(idx_part_query) + " out of " + str(len(similar_docs_embeddings_total)))
+#         # combining query embeddings
+#         embeddings_query_all = np.add(np.array(query_embeddings[idx_part_query]), embeddings_query_all)
+#         embeddings_doc_cluster = np.array(list(map(lambda x: literal_eval(str(x[0])), similar_doc_embeddings_total)))
+#         number_of_points_cluster = embeddings_doc_cluster.shape[0]
+#
+#         vis_dims = tsne.fit_transform(embeddings_doc_cluster.reshape(-1, 1))
+#         # plot
+#         x = [x for x, y in vis_dims]
+#         y = [y for x, y in vis_dims]
+#         emotions = [emotion[1]["emotion"] for emotion in similar_doc_embeddings_total]
+#         for i in range(0, number_of_points_cluster):
+#             plt.scatter(x[i], y[i], marker=plot_markers[emotions_all.index(emotions[i])],
+#                         color=colors[emotions_all.index(emotions[i])],
+#                         alpha=0.3 if emotions[i] == 'happiness' else 0.6)
+#
+#     query_dims = tsne.fit_transform(embeddings_query_all.reshape(-1, 1))
+#     # query_dims = tsne.fit_transform(Y.reshape(-1, 1))
+#     x_query = [x for x, y in query_dims]
+#     y_query = [y for x, y in query_dims]
+#     x_coord_query = np.median(np.array(x_query))
+#     x_coord_query_all.append(x_coord_query)
+#     # x_coord_query = np.percentile(np.array(x_query),50)
+#     y_coord_query = np.median(np.array(y_query))
+#     y_coord_query_all.append(y_coord_query)
+#     # y_coord_query = np.percentile(np.array(y_query),50)
+#     #plt.scatter(x_coord_query, y_coord_query, marker='x', color="black", alpha=0.8)
+# plt.scatter(np.median(np.array(x_coord_query_all)), np.median(np.array(y_coord_query_all)),s=50, marker='x', color="black", alpha=0.8)
+# # add legend with class names
+# custom = [Line2D([], [], marker='*', color='red', linestyle='None'),
+#           Line2D([], [], marker='p', color='darkorange', linestyle='None'),
+#           Line2D([], [], marker='2', color='gold', linestyle='None'),
+#           Line2D([], [], marker='v', color='turquoise', linestyle='None'),
+#           Line2D([], [], marker='+', color='darkgreen', linestyle='None'),
+#           Line2D([], [], marker='d', color='purple', linestyle='None'),
+#           Line2D([], [], marker='s', color='silver', linestyle='None'),
+#           Line2D([], [], marker='x', color='black', linestyle='None')]
+#
+# plt.legend(handles=custom, labels=emotions_all + ["query"], bbox_to_anchor=(0.0005, 1), loc='upper left')
+# # plot the query point
+# plt.title("NAO-User Dialog Transcriptions Vs. Emotions")
+# plt.xlabel("tSNE_1")
+# plt.ylabel("tSNE_2")
+# plt.savefig("figs/cluster_dialog_final.png")
+# # re-init plot drawing
+# plt.close()
+# plt.figure().clear()
 # draw the bar plot
-plt.bar(list(emotions_count.keys()), list(np.multiply(
-    np.divide(np.array(list(emotions_count.values())), np.full((1, len(emotions_count)), sum(emotions_count.values()))),
-    100))[0])
-plt.title("NAO-User Dialog Overall Emotions (%)")
-plt.legend()
-plt.xlabel("Emotional Labels")
-plt.ylabel("Total %")
-plt.savefig("figs/bars_dialog_final.png")
+# plt.bar(list(emotions_count.keys()), list(np.multiply(
+#     np.divide(np.array(list(emotions_count.values())), np.full((1, len(emotions_count)), sum(emotions_count.values()))),
+#     100))[0])
+# plt.title("NAO-User Dialog Overall Emotions (%)")
+# plt.legend()
+# plt.xlabel("Emotional Labels")
+# plt.ylabel("Total %")
+# plt.savefig("figs/bars_dialog_final.png")
+# draw the stacked bar for all dialogs
+print(dialogs_emotions_count)
+df = pd.DataFrame(dialogs_emotions_count).fillna(0)
+categories = list(range(1, 23))
+# Set the dialog indices as the DataFrame index for plotting
+# This is crucial for pandas .plot() to use them as x-axis labels
+df.index = categories
+df.index.name = 'Dialog Index'
+df_sum = df.sum(axis=1)
+
+# Divide each emotion count by the row sum and multiply by 100
+# Handle cases where df_sum might be 0 to avoid division by zero
+df_percentage = df.div(df_sum, axis=0) * 100
+df_percentage = df_percentage.fillna(0) # Fill NaN in case a row sum was zero
+
+# 5. Plot the stacked bar chart using pandas .plot()
+# The 'kind' parameter is set to 'bar' and 'stacked' to True
+colors_for_emotions = [
+    '#FA8072',    # Red
+    '#4169E1',    # Blue
+    '#228B22',    # Green
+    '#FFA500',    # Orange
+    '#9932CC',    # Purple
+    '#00FFFF',    # Cyan
+    '#FFD700'
+]
+
+ax = df_percentage.plot(kind='bar', stacked=True, figsize=(14, 8),
+                         title='NAO-User Dialog Emotion Proportions Per Dialogue',
+                        color=colors_for_emotions)
+
+plt.xlabel('Dialogue Index')
+plt.ylabel('Emotion Proportion (%)') # Changed label to reflect percentage
+plt.xticks(rotation=0) # Keep x-axis labels horizontal for readability
+plt.legend(title='Emotion', bbox_to_anchor=(1.05, 1), loc='upper left') # Place legend outside the plot
+plt.grid(axis='y', linestyle='--', alpha=0.7) # Add a grid for readability
+plt.tight_layout() # Adjust layout to prevent labels from overlapping
+plt.savefig("figs/bars_dialog_final_2.png")
+plt.show()
 
 # use as custom LLM instead of chatGPT
 # from langchain.llms import Ollama
